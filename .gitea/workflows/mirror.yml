@@ -1,0 +1,52 @@
+name: Espelhar imagens
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Só mostrar o plano, sem copiar
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - images.txt
+      - scripts/mirror.sh
+      - .gitea/workflows/mirror.yml
+
+# O token automático do job não publica no registry de pacotes do Gitea.
+# DEST_PASSWORD é um PAT com permissão de package.
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: builtin:checkout
+
+      - name: Espelhar
+        env:
+          MIRROR_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
+          SOURCE_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          SOURCE_PASSWORD: ${{ secrets.DOCKERHUB_TOKEN }}
+          DEST_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+          DEST_PASSWORD: ${{ secrets.REGISTRY_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ ! -f images.txt ]]; then
+            echo "nada a espelhar: images.txt ausente"
+            exit 0
+          fi
+          if ! command -v skopeo >/dev/null 2>&1; then
+            if command -v sudo >/dev/null 2>&1; then
+              sudo DEBIAN_FRONTEND=noninteractive apt-get update
+              sudo DEBIAN_FRONTEND=noninteractive apt-get install -y skopeo
+            else
+              DEBIAN_FRONTEND=noninteractive apt-get update
+              DEBIAN_FRONTEND=noninteractive apt-get install -y skopeo
+            fi
+          fi
+          skopeo --version
+          ./scripts/mirror.sh images.txt

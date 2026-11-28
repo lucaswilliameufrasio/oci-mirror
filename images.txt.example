@@ -1,0 +1,10 @@
+# origem destino
+# Troque YOUR_ORG pelo dono do pacote no registry de vocês.
+# Sem o prefixo docker://. Uma imagem por linha.
+#
+# Prefira o digest. Se o destino já tiver esse digest, a próxima
+# execução não consulta a origem.
+#
+# docker.io/library/alpine@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef ghcr.io/YOUR_ORG/mirror/alpine:3.21
+
+docker.io/library/alpine:3.21 ghcr.io/YOUR_ORG/mirror/alpine:3.21
