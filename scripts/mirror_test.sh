@@ -288,11 +288,16 @@ case_login_leak() {
 }
 
 case_missing_skopeo() {
-  local work
+  local work bin
   work="$(work_dir)"
+  bin="${work}/bin"
+  mkdir -p "$bin"
+  # O runner do GitHub já traz skopeo em /usr/bin. O PATH deste caso
+  # só enxerga o bash, para o script acusar a ausência de verdade.
+  ln -s /usr/bin/bash "${bin}/bash"
   printf '%s %s\n' "$PINNED_A" "$DEST_A" >"${work}/images.txt"
   set +e
-  output="$(PATH="/usr/bin:/bin" "$MIRROR" "${work}/images.txt" 2>&1)"
+  output="$(PATH="${bin}" "$MIRROR" "${work}/images.txt" 2>&1)"
   status=$?
   set -e
   assert_status "$status" 1
