@@ -1,0 +1,60 @@
+name: Rotacionar tags
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Apagar as tags fora da política. O padrão só mostra o plano.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: rotate-images
+  cancel-in-progress: false
+
+jobs:
+  rotate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Rotacionar
+        env:
+          ROTATE_APPLY: ${{ github.event_name == 'workflow_dispatch' && inputs.apply && '1' || '0' }}
+          DEST_USERNAME: ${{ github.actor }}
+          DEST_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ ! -f images.txt || ! -f rotation.txt ]]; then
+            echo "nada a rotacionar: images.txt ou rotation.txt ausente"
+            exit 0
+          fi
+          packages=()
+          if ! command -v skopeo >/dev/null 2>&1; then
+            packages+=(skopeo)
+          fi
+          if ! command -v python3 >/dev/null 2>&1; then
+            packages+=(python3)
+          fi
+          if [[ ${#packages[@]} -gt 0 ]]; then
+            if command -v sudo >/dev/null 2>&1; then
+              sudo DEBIAN_FRONTEND=noninteractive apt-get update
+              sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "${packages[@]}"
+            else
+              DEBIAN_FRONTEND=noninteractive apt-get update
+              DEBIAN_FRONTEND=noninteractive apt-get install -y "${packages[@]}"
+            fi
+          fi
+          skopeo --version
+          ./scripts/rotate.sh images.txt
+          if [[ "${ROTATE_APPLY}" == "1" ]]; then
+            git status --short -- rotation-seen.txt
+            echo "grave rotation-seen.txt no repositório para a próxima execução lembrar estas tags"
+          fi

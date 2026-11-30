@@ -23,5 +23,7 @@ jobs:
             sudo DEBIAN_FRONTEND=noninteractive apt-get update
             sudo DEBIAN_FRONTEND=noninteractive apt-get install -y shellcheck
           fi
-          shellcheck scripts/mirror.sh scripts/mirror_test.sh
+          shellcheck scripts/common.sh scripts/mirror.sh scripts/mirror_test.sh scripts/rotate.sh scripts/rotate_test.sh scripts/report.sh scripts/report_test.sh
           ./scripts/mirror_test.sh
+          ./scripts/rotate_test.sh
+          ./scripts/report_test.sh

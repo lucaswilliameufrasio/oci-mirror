@@ -1,0 +1,8 @@
+# Tags do images.txt ficam.
+# O resto só sai se falhar todas as regras que você definir aqui.
+# Sem --apply o script não apaga e não grava rotation-seen.txt.
+# A primeira execução com --apply só registra. A idade começa nesse
+# registro, não na data em que a imagem foi construída.
+
+keep_last 5
+max_age_days 90

@@ -1,0 +1,54 @@
+name: Relatório de uso
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: report-images
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Medir
+        env:
+          DEST_USERNAME: ${{ github.actor }}
+          DEST_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ ! -f images.txt ]]; then
+            echo "nada a relatar: images.txt ausente"
+            exit 0
+          fi
+          packages=()
+          if ! command -v skopeo >/dev/null 2>&1; then
+            packages+=(skopeo)
+          fi
+          if ! command -v python3 >/dev/null 2>&1; then
+            packages+=(python3)
+          fi
+          if [[ ${#packages[@]} -gt 0 ]]; then
+            if command -v sudo >/dev/null 2>&1; then
+              sudo DEBIAN_FRONTEND=noninteractive apt-get update
+              sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "${packages[@]}"
+            else
+              DEBIAN_FRONTEND=noninteractive apt-get update
+              DEBIAN_FRONTEND=noninteractive apt-get install -y "${packages[@]}"
+            fi
+          fi
+          skopeo --version
+          args=()
+          if [[ -f costs.env ]]; then
+            args+=(--costs costs.env)
+          fi
+          ./scripts/report.sh "${args[@]}" images.txt

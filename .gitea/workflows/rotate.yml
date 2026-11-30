@@ -1,0 +1,55 @@
+name: Rotacionar tags
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Apagar as tags fora da política. O padrão só mostra o plano.
+        type: boolean
+        default: false
+
+# O token automático do job não publica nem apaga pacote no Gitea.
+# DEST_PASSWORD é um PAT com permissão de package.
+permissions:
+  contents: read
+
+jobs:
+  rotate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: builtin:checkout
+
+      - name: Rotacionar
+        env:
+          ROTATE_APPLY: ${{ github.event_name == 'workflow_dispatch' && inputs.apply && '1' || '0' }}
+          DEST_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+          DEST_PASSWORD: ${{ secrets.REGISTRY_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ ! -f images.txt || ! -f rotation.txt ]]; then
+            echo "nada a rotacionar: images.txt ou rotation.txt ausente"
+            exit 0
+          fi
+          packages=()
+          if ! command -v skopeo >/dev/null 2>&1; then
+            packages+=(skopeo)
+          fi
+          if ! command -v python3 >/dev/null 2>&1; then
+            packages+=(python3)
+          fi
+          if [[ ${#packages[@]} -gt 0 ]]; then
+            if command -v sudo >/dev/null 2>&1; then
+              sudo DEBIAN_FRONTEND=noninteractive apt-get update
+              sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "${packages[@]}"
+            else
+              DEBIAN_FRONTEND=noninteractive apt-get update
+              DEBIAN_FRONTEND=noninteractive apt-get install -y "${packages[@]}"
+            fi
+          fi
+          skopeo --version
+          ./scripts/rotate.sh images.txt
+          if [[ "${ROTATE_APPLY}" == "1" ]]; then
+            git status --short -- rotation-seen.txt
+            echo "grave rotation-seen.txt no repositório para a próxima execução lembrar estas tags"
+          fi
